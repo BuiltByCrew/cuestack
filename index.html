@@ -1,0 +1,1355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Paste raw notes or bullet points and instantly get a deck of formatted, printable flashcards with front/back layout, swipeable review mode, and keyboard shortcuts for self-quizzing.">
+  <title>Cue Card Maker</title>
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://cuestack.builtbycrew.online/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Cue Card Maker">
+  <meta property="og:description" content="Paste raw notes or bullet points and instantly get a deck of formatted, printable flashcards with front/back layout, swipeable review mode, and keyboard shortcuts for self-quizzing.">
+  <meta property="og:url" content="https://cuestack.builtbycrew.online/">
+  <meta property="og:site_name" content="BuiltByCrew">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Cue Card Maker">
+  <meta name="twitter:description" content="Paste raw notes or bullet points and instantly get a deck of formatted, printable flashcards with front/back layout, swipeable review mode, and keyboard shortcuts for self-quizzing.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='6' width='22' height='16' rx='2' fill='%23F9E07A' stroke='%23C8A96E' stroke-width='1.5'/%3E%3Crect x='7' y='9' width='14' height='2' rx='1' fill='%23C8A96E'/%3E%3Crect x='7' y='13' width='10' height='2' rx='1' fill='%23C8A96E' opacity='0.6'/%3E%3Crect x='8' y='18' width='18' height='12' rx='2' fill='%23F9E07A' stroke='%23C8A96E' stroke-width='1.5' transform='rotate(-6 8 18)'/%3E%3C/svg%3E">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Caveat:wght@400;500;600;700&family=Nunito:wght@300;400;600;700;800&display=swap');
+
+    :root {
+      --bg: #F5ECD7;
+      --card-yellow: #F9E07A;
+      --card-yellow-dark: #F2D14E;
+      --accent-brown: #C8A96E;
+      --espresso: #3D2B1F;
+      --espresso-light: #6B4C3B;
+      --muted: #A8906E;
+      --green-known: #7BC67A;
+      --red-review: #E07B7B;
+      --shadow-warm: rgba(61, 43, 31, 0.15);
+      --shadow-card: rgba(61, 43, 31, 0.2);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Nunito', sans-serif;
+      background: var(--bg);
+      color: var(--espresso);
+      min-height: 100vh;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* Coffee ring watermark background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        radial-gradient(ellipse 120px 120px at 85% 15%, transparent 55px, rgba(200,169,110,0.08) 56px, rgba(200,169,110,0.08) 62px, transparent 63px),
+        radial-gradient(ellipse 80px 80px at 85% 15%, transparent 35px, rgba(200,169,110,0.06) 36px, rgba(200,169,110,0.06) 40px, transparent 41px),
+        radial-gradient(ellipse 160px 160px at 12% 72%, transparent 75px, rgba(200,169,110,0.07) 76px, rgba(200,169,110,0.07) 83px, transparent 84px),
+        radial-gradient(ellipse 90px 90px at 12% 72%, transparent 40px, rgba(200,169,110,0.05) 41px, rgba(200,169,110,0.05) 46px, transparent 47px),
+        radial-gradient(ellipse 100px 100px at 60% 88%, transparent 45px, rgba(200,169,110,0.06) 46px, rgba(200,169,110,0.06) 51px, transparent 52px);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Paper texture overlay */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.6;
+    }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 24px 16px 80px;
+    }
+
+    /* Header */
+    .header {
+      text-align: center;
+      padding: 32px 0 24px;
+      animation: fadeSlideDown 0.6s ease both;
+    }
+
+    .header-icon {
+      font-size: 2.4rem;
+      margin-bottom: 8px;
+      display: block;
+      animation: fadeSlideDown 0.6s ease 0.1s both;
+    }
+
+    .header h1 {
+      font-family: 'Caveat', cursive;
+      font-size: clamp(2rem, 5vw, 3rem);
+      font-weight: 700;
+      color: var(--espresso);
+      letter-spacing: -0.5px;
+      animation: fadeSlideDown 0.6s ease 0.15s both;
+    }
+
+    .header p {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-top: 6px;
+      font-weight: 400;
+      animation: fadeSlideDown 0.6s ease 0.2s both;
+    }
+
+    /* Input Phase */
+    .input-phase {
+      animation: fadeSlideUp 0.5s ease 0.25s both;
+    }
+
+    .input-card {
+      background: #FFFDF4;
+      border: 1.5px solid var(--accent-brown);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 4px 4px 0px var(--accent-brown), 0 8px 32px var(--shadow-warm);
+      position: relative;
+    }
+
+    .input-card::before {
+      content: '';
+      position: absolute;
+      top: -1px;
+      left: 20px;
+      right: 20px;
+      height: 3px;
+      background: repeating-linear-gradient(90deg, var(--accent-brown) 0px, var(--accent-brown) 6px, transparent 6px, transparent 10px);
+      border-radius: 2px;
+      opacity: 0.4;
+    }
+
+    .input-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      color: var(--muted);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .input-hint {
+      background: var(--card-yellow);
+      border: 1px solid var(--accent-brown);
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      font-size: 0.82rem;
+      color: var(--espresso-light);
+      line-height: 1.5;
+    }
+
+    .input-hint code {
+      font-family: 'Caveat', cursive;
+      font-size: 0.95rem;
+      font-weight: 600;
+      background: rgba(200,169,110,0.2);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    .notes-textarea {
+      width: 100%;
+      min-height: 220px;
+      padding: 14px;
+      font-family: 'Caveat', cursive;
+      font-size: 1.1rem;
+      line-height: 1.6;
+      color: var(--espresso);
+      background: transparent;
+      border: 1.5px dashed var(--accent-brown);
+      border-radius: 8px;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .notes-textarea::placeholder {
+      color: var(--muted);
+      opacity: 0.7;
+    }
+
+    .notes-textarea:focus {
+      border-color: var(--espresso);
+      border-style: solid;
+      background: rgba(249,224,122,0.1);
+    }
+
+    .input-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 14px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .card-count {
+      font-size: 0.85rem;
+      color: var(--muted);
+      font-weight: 600;
+      transition: color 0.3s;
+    }
+
+    .card-count.has-cards {
+      color: var(--espresso-light);
+    }
+
+    .card-count strong {
+      font-family: 'Caveat', cursive;
+      font-size: 1.1rem;
+      color: var(--espresso);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 10px 22px;
+      border-radius: 8px;
+      border: 2px solid var(--espresso);
+      font-family: 'Nunito', sans-serif;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s, box-shadow 0.1s, background 0.15s;
+      text-decoration: none;
+      outline: none;
+      box-shadow: 3px 3px 0 var(--espresso);
+      min-height: 44px;
+    }
+
+    .btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0 var(--espresso);
+    }
+
+    .btn-primary {
+      background: var(--espresso);
+      color: var(--bg);
+    }
+
+    .btn-primary:hover {
+      background: var(--espresso-light);
+    }
+
+    .btn-secondary {
+      background: var(--bg);
+      color: var(--espresso);
+    }
+
+    .btn-secondary:hover {
+      background: var(--card-yellow);
+    }
+
+    .btn-yellow {
+      background: var(--card-yellow);
+      color: var(--espresso);
+      border-color: var(--accent-brown);
+      box-shadow: 3px 3px 0 var(--accent-brown);
+    }
+
+    .btn-yellow:active {
+      box-shadow: 1px 1px 0 var(--accent-brown);
+    }
+
+    .btn-yellow:hover {
+      background: var(--card-yellow-dark);
+    }
+
+    .btn-sm {
+      padding: 7px 14px;
+      font-size: 0.8rem;
+      box-shadow: 2px 2px 0 var(--espresso);
+      min-height: 44px;
+    }
+
+    .btn-sm:active {
+      box-shadow: 1px 1px 0 var(--espresso);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: 3px 3px 0 var(--espresso);
+    }
+
+    /* Review Phase */
+    .review-phase {
+      display: none;
+    }
+
+    .review-phase.active {
+      display: block;
+      animation: fadeSlideUp 0.4s ease both;
+    }
+
+    .review-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .review-title {
+      font-family: 'Caveat', cursive;
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: var(--espresso);
+    }
+
+    .review-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .progress-bar-wrap {
+      background: rgba(200,169,110,0.25);
+      border-radius: 99px;
+      height: 6px;
+      margin-bottom: 28px;
+      overflow: hidden;
+    }
+
+    .progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent-brown), var(--espresso));
+      border-radius: 99px;
+      transition: width 0.4s cubic-bezier(0.34,1.56,0.64,1);
+    }
+
+    /* Flashcard 3D */
+    .card-scene {
+      perspective: 1000px;
+      margin: 0 auto 24px;
+      max-width: 560px;
+      height: 280px;
+      cursor: pointer;
+    }
+
+    .card-3d {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.55s cubic-bezier(0.34,1.3,0.64,1);
+    }
+
+    .card-3d.flipped {
+      transform: rotateY(180deg);
+    }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 14px;
+      padding: 28px 32px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+    }
+
+    .card-front {
+      background: var(--card-yellow);
+      border: 2px solid var(--accent-brown);
+      box-shadow: 5px 5px 0 var(--accent-brown), 0 12px 40px var(--shadow-card);
+      transform: rotate(-1.2deg);
+    }
+
+    .card-back {
+      background: #FFF8E1;
+      border: 2px solid var(--accent-brown);
+      box-shadow: 5px 5px 0 var(--accent-brown), 0 12px 40px var(--shadow-card);
+      transform: rotateY(180deg) rotate(0.8deg);
+    }
+
+    .card-label {
+      font-size: 0.7rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    .card-text {
+      font-family: 'Caveat', cursive;
+      font-size: clamp(1.3rem, 3.5vw, 1.9rem);
+      font-weight: 600;
+      color: var(--espresso);
+      line-height: 1.4;
+    }
+
+    .card-hint {
+      position: absolute;
+      bottom: 14px;
+      right: 18px;
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .card-status-badge {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.85rem;
+      font-weight: 700;
+      border: 2px solid;
+      transition: transform 0.2s;
+    }
+
+    .card-status-badge.known {
+      background: rgba(123,198,122,0.2);
+      border-color: var(--green-known);
+      color: #4a9148;
+    }
+
+    .card-status-badge.review {
+      background: rgba(224,123,123,0.2);
+      border-color: var(--red-review);
+      color: #b85555;
+    }
+
+    /* Navigation */
+    .nav-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .progress-label {
+      font-family: 'Caveat', cursive;
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--espresso);
+      min-width: 90px;
+      text-align: center;
+    }
+
+    .btn-nav {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      font-size: 1.1rem;
+    }
+
+    /* Mark row */
+    .mark-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .btn-known {
+      background: rgba(123,198,122,0.15);
+      color: #4a9148;
+      border-color: var(--green-known);
+      box-shadow: 2px 2px 0 var(--green-known);
+    }
+
+    .btn-known:active { box-shadow: 1px 1px 0 var(--green-known); }
+    .btn-known:hover { background: rgba(123,198,122,0.3); }
+
+    .btn-redo {
+      background: rgba(224,123,123,0.15);
+      color: #b85555;
+      border-color: var(--red-review);
+      box-shadow: 2px 2px 0 var(--red-review);
+    }
+
+    .btn-redo:active { box-shadow: 1px 1px 0 var(--red-review); }
+    .btn-redo:hover { background: rgba(224,123,123,0.3); }
+
+    .keyboard-hint {
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .kbd {
+      display: inline-block;
+      background: #FFFDF4;
+      border: 1.5px solid var(--accent-brown);
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--espresso-light);
+      box-shadow: 1px 1px 0 var(--accent-brown);
+    }
+
+    /* Mini deck dots */
+    .deck-dots {
+      display: flex;
+      justify-content: center;
+      gap: 5px;
+      margin-top: 16px;
+      flex-wrap: wrap;
+      max-width: 500px;
+      margin-inline: auto;
+    }
+
+    .deck-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--accent-brown);
+      opacity: 0.25;
+      transition: opacity 0.2s, background 0.2s, transform 0.2s;
+    }
+
+    .deck-dot.current {
+      opacity: 1;
+      transform: scale(1.35);
+    }
+
+    .deck-dot.known-dot {
+      background: var(--green-known);
+      opacity: 0.7;
+    }
+
+    .deck-dot.review-dot {
+      background: var(--red-review);
+      opacity: 0.7;
+    }
+
+    /* Completion Screen */
+    .completion-phase {
+      display: none;
+    }
+
+    .completion-phase.active {
+      display: block;
+      animation: fadeSlideUp 0.5s ease both;
+    }
+
+    .completion-card {
+      background: #FFFDF4;
+      border: 2px solid var(--accent-brown);
+      border-radius: 14px;
+      padding: 36px 28px;
+      text-align: center;
+      box-shadow: 5px 5px 0 var(--accent-brown), 0 12px 40px var(--shadow-warm);
+      max-width: 480px;
+      margin: 0 auto;
+    }
+
+    .completion-emoji {
+      font-size: 3rem;
+      margin-bottom: 12px;
+      display: block;
+      animation: bounceIn 0.6s cubic-bezier(0.34,1.56,0.64,1) both;
+    }
+
+    .completion-title {
+      font-family: 'Caveat', cursive;
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--espresso);
+      margin-bottom: 8px;
+    }
+
+    .completion-subtitle {
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin-bottom: 28px;
+    }
+
+    .score-row {
+      display: flex;
+      justify-content: center;
+      gap: 24px;
+      margin-bottom: 28px;
+    }
+
+    .score-item {
+      text-align: center;
+    }
+
+    .score-num {
+      font-family: 'Caveat', cursive;
+      font-size: 2.8rem;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .score-num.green { color: #4a9148; }
+    .score-num.red { color: #b85555; }
+    .score-num.muted { color: var(--muted); }
+
+    .score-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .completion-btns {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    /* Confetti particle */
+    .confetti-particle {
+      position: fixed;
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      pointer-events: none;
+      z-index: 9999;
+      animation: confettiFall 1.2s ease-in forwards;
+    }
+
+    @keyframes confettiFall {
+      0% { transform: translateY(0) rotate(0deg) scale(1); opacity: 1; }
+      80% { opacity: 1; }
+      100% { transform: translateY(180px) rotate(540deg) scale(0.3); opacity: 0; }
+    }
+
+    /* Print styles */
+    @media print {
+      body { background: white; }
+      body::before, body::after { display: none; }
+      .app { padding: 0; max-width: 100%; }
+      .header, .review-phase, .input-phase, .completion-phase, footer { display: none !important; }
+      .print-area { display: block !important; }
+      .print-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+        padding: 16px;
+      }
+      .print-card {
+        border: 1.5px solid #999;
+        border-radius: 8px;
+        padding: 14px;
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      .print-card-label {
+        font-size: 9px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: #888;
+        margin-bottom: 6px;
+      }
+      .print-card-text {
+        font-size: 13px;
+        line-height: 1.4;
+        color: #222;
+      }
+    }
+
+    .print-area { display: none; }
+
+    /* Animations */
+    @keyframes fadeSlideDown {
+      from { opacity: 0; transform: translateY(-16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes bounceIn {
+      from { opacity: 0; transform: scale(0.5); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    @keyframes wiggle {
+      0%, 100% { transform: rotate(-1.2deg); }
+      33% { transform: rotate(1.5deg); }
+      66% { transform: rotate(-0.8deg); }
+    }
+
+    .card-front.wiggle {
+      animation: wiggle 0.4s ease both;
+    }
+
+    /* Swipe hint */
+    .swipe-hint {
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 8px;
+      opacity: 0.7;
+    }
+
+    /* Footer */
+    footer {
+      text-align: center;
+      padding: 24px 16px 8px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    footer a {
+      color: var(--accent-brown);
+      text-decoration: none;
+    }
+
+    footer a:hover { text-decoration: underline; }
+
+    /* Responsive tweaks */
+    @media (max-width: 480px) {
+      .card-scene { height: 240px; }
+      .card-face { padding: 20px 20px; }
+      .score-row { gap: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <span class="header-icon">📇</span>
+      <h1>Cue Card Maker</h1>
+      <p>Paste notes → instant study cards</p>
+    </header>
+
+    <!-- INPUT PHASE -->
+    <section class="input-phase" id="inputPhase">
+      <div class="input-card">
+        <div class="input-label">📝 Your Notes</div>
+        <div class="input-hint">
+          Split Q &amp; A with <code>::</code> — e.g. <code>Photosynthesis :: How plants make food</code><br>
+          Or paste bullet points — first sentence becomes the front, rest becomes the back.
+        </div>
+        <textarea
+          class="notes-textarea"
+          id="notesInput"
+          placeholder="What is Newton's 1st law :: An object in motion stays in motion&#10;Mitosis :: Cell division producing 2 identical daughter cells&#10;&#10;Or just paste your bullet points here...&#10;• The speed of light is approximately 299,792 km/s in a vacuum.&#10;• It takes about 8 minutes for light from the Sun to reach Earth."
+          spellcheck="false"
+          aria-label="Paste your study notes here"
+        ></textarea>
+        <div class="input-footer">
+          <div class="card-count" id="cardCountLabel">Type or paste your notes above</div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-yellow btn-sm" id="printBtn" disabled aria-label="Print cards">🖨 Print Cards</button>
+            <button class="btn btn-primary" id="makeCardsBtn" disabled>Make Cards ✨</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- REVIEW PHASE -->
+    <section class="review-phase" id="reviewPhase" aria-label="Card review">
+      <div class="review-header">
+        <div class="review-title" id="reviewTitle">Studying 0 cards</div>
+        <div class="review-actions">
+          <button class="btn btn-secondary btn-sm" id="backToEditBtn">← Edit</button>
+          <button class="btn btn-yellow btn-sm" id="printReviewBtn">🖨 Print</button>
+        </div>
+      </div>
+
+      <div class="progress-bar-wrap" role="progressbar" aria-label="Progress">
+        <div class="progress-bar" id="progressBar" style="width:0%"></div>
+      </div>
+
+      <div class="card-scene" id="cardScene" role="button" aria-label="Flip card" tabindex="0">
+        <div class="card-3d" id="card3d">
+          <div class="card-face card-front" id="cardFront">
+            <div class="card-label">Q</div>
+            <div class="card-text" id="cardFrontText"></div>
+            <div class="card-status-badge" id="cardStatusBadge" style="display:none" aria-hidden="true"></div>
+            <div class="card-hint">tap to flip</div>
+          </div>
+          <div class="card-face card-back" id="cardBack">
+            <div class="card-label">A</div>
+            <div class="card-text" id="cardBackText"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="nav-row">
+        <button class="btn btn-secondary btn-nav" id="prevBtn" aria-label="Previous card">←</button>
+        <div class="progress-label" id="progressLabel" aria-live="polite">1 / 1</div>
+        <button class="btn btn-secondary btn-nav" id="nextBtn" aria-label="Next card">→</button>
+      </div>
+
+      <div class="mark-row">
+        <button class="btn btn-sm btn-redo" id="markReviewBtn">✗ Review again <span class="kbd">R</span></button>
+        <button class="btn btn-sm btn-known" id="markKnownBtn">✓ Got it! <span class="kbd">K</span></button>
+      </div>
+
+      <div class="keyboard-hint">
+        <span class="kbd">Space</span> / <span class="kbd">Enter</span> flip &nbsp;·&nbsp;
+        <span class="kbd">←</span><span class="kbd">→</span> navigate
+      </div>
+
+      <div class="deck-dots" id="deckDots" aria-hidden="true"></div>
+      <div class="swipe-hint">swipe left / right to navigate</div>
+    </section>
+
+    <!-- COMPLETION PHASE -->
+    <section class="completion-phase" id="completionPhase" aria-label="Session complete">
+      <div class="completion-card">
+        <span class="completion-emoji" id="completionEmoji">🎉</span>
+        <div class="completion-title">Session Complete!</div>
+        <div class="completion-subtitle" id="completionSubtitle">Here's how you did:</div>
+        <div class="score-row">
+          <div class="score-item">
+            <div class="score-num green" id="scoreKnown">0</div>
+            <div class="score-label">Known</div>
+          </div>
+          <div class="score-item">
+            <div class="score-num red" id="scoreReview">0</div>
+            <div class="score-label">To review</div>
+          </div>
+          <div class="score-item">
+            <div class="score-num muted" id="scoreTotal">0</div>
+            <div class="score-label">Total</div>
+          </div>
+        </div>
+        <div class="completion-btns">
+          <button class="btn btn-secondary" id="reviewAgainBtn">↺ Review mistakes</button>
+          <button class="btn btn-primary" id="startOverBtn">↩ Start over</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- PRINT AREA (screen hidden, shows on print) -->
+    <div class="print-area" id="printArea">
+      <div class="print-grid" id="printGrid"></div>
+    </div>
+  </div>
+
+  <footer>
+    <span>Built by <a href="https://builtbycrew.online/" target="_blank" rel="noopener">BuiltByCrew</a> — a new app every day</span>
+    &nbsp;·&nbsp;
+    <a href="https://github.com/BuiltByCrew/cuestack" target="_blank" rel="noopener" aria-label="View source on GitHub">
+      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="vertical-align:middle">
+        <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/>
+      </svg>
+    </a>
+    &nbsp;·&nbsp;
+    <a href="https://buymeacoffee.com/builtbycrew" target="_blank" rel="noopener">☕ Buy me a coffee</a>
+  </footer>
+
+  <script>
+  (() => {
+    'use strict';
+
+    const STORAGE_KEY = 'bycrew_cuestack_state';
+
+    // ── State ─────────────────────────────────────────────────────────────
+    let state = {
+      cards: [],
+      currentIndex: 0,
+      isFlipped: false,
+      mode: 'input', // 'input' | 'review' | 'complete'
+      reviewSubset: null, // null = all cards, array = indices of cards to review
+    };
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          cards: state.cards,
+          mode: state.mode,
+        }));
+      } catch (_) {}
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (saved.cards?.length) {
+          state.cards = saved.cards;
+          updateCardCountPreview();
+        }
+      } catch (_) {}
+    }
+
+    // ── Parsing ───────────────────────────────────────────────────────────
+    function parseNotes(text) {
+      const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+      const cards = [];
+
+      for (const line of lines) {
+        // Q :: A separator
+        if (line.includes('::')) {
+          const parts = line.split('::');
+          const front = parts[0].trim();
+          const back = parts.slice(1).join('::').trim();
+          if (front && back) {
+            cards.push({ front, back, status: 'unseen' });
+          }
+          continue;
+        }
+        // Q - A separator (only if format is "word - answer", not partial sentence)
+        const dashMatch = line.match(/^(.{3,60})\s+-\s+(.{3,})$/);
+        if (dashMatch) {
+          cards.push({ front: dashMatch[1].trim(), back: dashMatch[2].trim(), status: 'unseen' });
+          continue;
+        }
+        // Bullet point or plain sentence
+        const cleaned = line.replace(/^[-•*>\d.]+\s*/, '').trim();
+        if (cleaned.length < 10) continue;
+        // Split at first sentence boundary for front/back
+        const sentMatch = cleaned.match(/^([^.!?]+[.!?])\s+(.+)$/s);
+        if (sentMatch) {
+          cards.push({ front: sentMatch[1].trim(), back: sentMatch[2].trim(), status: 'unseen' });
+        } else {
+          // Single sentence: front = truncated, back = full
+          const words = cleaned.split(' ');
+          if (words.length >= 5) {
+            const pivot = Math.ceil(words.length * 0.45);
+            cards.push({ front: words.slice(0, pivot).join(' ') + '…', back: cleaned, status: 'unseen' });
+          }
+        }
+      }
+
+      return cards;
+    }
+
+    // ── DOM refs ──────────────────────────────────────────────────────────
+    const els = {
+      notesInput: document.getElementById('notesInput'),
+      cardCountLabel: document.getElementById('cardCountLabel'),
+      makeCardsBtn: document.getElementById('makeCardsBtn'),
+      printBtn: document.getElementById('printBtn'),
+      inputPhase: document.getElementById('inputPhase'),
+      reviewPhase: document.getElementById('reviewPhase'),
+      completionPhase: document.getElementById('completionPhase'),
+      reviewTitle: document.getElementById('reviewTitle'),
+      progressBar: document.getElementById('progressBar'),
+      progressLabel: document.getElementById('progressLabel'),
+      cardScene: document.getElementById('cardScene'),
+      card3d: document.getElementById('card3d'),
+      cardFront: document.getElementById('cardFront'),
+      cardFrontText: document.getElementById('cardFrontText'),
+      cardBackText: document.getElementById('cardBackText'),
+      cardStatusBadge: document.getElementById('cardStatusBadge'),
+      prevBtn: document.getElementById('prevBtn'),
+      nextBtn: document.getElementById('nextBtn'),
+      markKnownBtn: document.getElementById('markKnownBtn'),
+      markReviewBtn: document.getElementById('markReviewBtn'),
+      backToEditBtn: document.getElementById('backToEditBtn'),
+      printReviewBtn: document.getElementById('printReviewBtn'),
+      deckDots: document.getElementById('deckDots'),
+      completionEmoji: document.getElementById('completionEmoji'),
+      completionSubtitle: document.getElementById('completionSubtitle'),
+      scoreKnown: document.getElementById('scoreKnown'),
+      scoreReview: document.getElementById('scoreReview'),
+      scoreTotal: document.getElementById('scoreTotal'),
+      reviewAgainBtn: document.getElementById('reviewAgainBtn'),
+      startOverBtn: document.getElementById('startOverBtn'),
+      printArea: document.getElementById('printArea'),
+      printGrid: document.getElementById('printGrid'),
+    };
+
+    // ── Card count preview ────────────────────────────────────────────────
+    function updateCardCountPreview() {
+      const text = els.notesInput.value;
+      const preview = parseNotes(text);
+      const n = preview.length;
+      if (n === 0) {
+        els.cardCountLabel.textContent = 'Type or paste your notes above';
+        els.cardCountLabel.classList.remove('has-cards');
+        els.makeCardsBtn.disabled = true;
+        els.printBtn.disabled = true;
+      } else {
+        els.cardCountLabel.innerHTML = '';
+        const strong = document.createElement('strong');
+        strong.textContent = String(n);
+        els.cardCountLabel.appendChild(strong);
+        els.cardCountLabel.appendChild(document.createTextNode(` card${n !== 1 ? 's' : ''} detected`));
+        els.cardCountLabel.classList.add('has-cards');
+        els.makeCardsBtn.disabled = false;
+        els.printBtn.disabled = false;
+      }
+    }
+
+    els.notesInput.addEventListener('input', updateCardCountPreview);
+
+    // ── Phase transitions ─────────────────────────────────────────────────
+    function showPhase(phase) {
+      els.inputPhase.style.display = 'none';
+      els.reviewPhase.classList.remove('active');
+      els.completionPhase.classList.remove('active');
+
+      if (phase === 'input') {
+        els.inputPhase.style.display = 'block';
+        state.mode = 'input';
+      } else if (phase === 'review') {
+        els.reviewPhase.classList.add('active');
+        state.mode = 'review';
+      } else if (phase === 'complete') {
+        els.completionPhase.classList.add('active');
+        state.mode = 'complete';
+      }
+    }
+
+    // ── Build review deck ─────────────────────────────────────────────────
+    function getReviewDeckIndices() {
+      if (state.reviewSubset) return state.reviewSubset;
+      return state.cards.map((_, i) => i);
+    }
+
+    // ── Render card ───────────────────────────────────────────────────────
+    function renderCard() {
+      const indices = getReviewDeckIndices();
+      const total = indices.length;
+      const ci = state.currentIndex;
+      const card = state.cards[indices[ci]];
+      if (!card) return;
+
+      // Reset flip
+      state.isFlipped = false;
+      els.card3d.classList.remove('flipped');
+
+      // Text — safe DOM manipulation
+      els.cardFrontText.textContent = card.front;
+      els.cardBackText.textContent = card.back;
+
+      // Status badge
+      if (card.status === 'known') {
+        els.cardStatusBadge.style.display = 'flex';
+        els.cardStatusBadge.className = 'card-status-badge known';
+        els.cardStatusBadge.textContent = '✓';
+      } else if (card.status === 'review') {
+        els.cardStatusBadge.style.display = 'flex';
+        els.cardStatusBadge.className = 'card-status-badge review';
+        els.cardStatusBadge.textContent = '✗';
+      } else {
+        els.cardStatusBadge.style.display = 'none';
+      }
+
+      // Progress
+      els.progressLabel.textContent = `${ci + 1} / ${total}`;
+      const pct = total > 1 ? (ci / (total - 1)) * 100 : 100;
+      els.progressBar.style.width = pct + '%';
+
+      // Prev/next
+      els.prevBtn.disabled = ci === 0;
+      els.nextBtn.disabled = ci === total - 1;
+
+      // Title
+      els.reviewTitle.textContent = `Studying ${total} card${total !== 1 ? 's' : ''}`;
+
+      // Dots
+      renderDots(indices, ci);
+
+      // Mark buttons state
+      els.markKnownBtn.style.opacity = card.status === 'known' ? '0.5' : '1';
+      els.markReviewBtn.style.opacity = card.status === 'review' ? '0.5' : '1';
+    }
+
+    function renderDots(indices, ci) {
+      els.deckDots.textContent = '';
+      const max = Math.min(indices.length, 50);
+      for (let i = 0; i < max; i++) {
+        const card = state.cards[indices[i]];
+        const dot = document.createElement('div');
+        dot.className = 'deck-dot';
+        if (i === ci) dot.classList.add('current');
+        if (card.status === 'known') dot.classList.add('known-dot');
+        else if (card.status === 'review') dot.classList.add('review-dot');
+        els.deckDots.appendChild(dot);
+      }
+    }
+
+    // ── Flip card ─────────────────────────────────────────────────────────
+    function flipCard() {
+      state.isFlipped = !state.isFlipped;
+      if (state.isFlipped) {
+        els.card3d.classList.add('flipped');
+      } else {
+        els.card3d.classList.remove('flipped');
+      }
+    }
+
+    // ── Navigate ──────────────────────────────────────────────────────────
+    function navigate(dir) {
+      const indices = getReviewDeckIndices();
+      const newIndex = state.currentIndex + dir;
+      if (newIndex < 0 || newIndex >= indices.length) {
+        // Wiggle card at boundary
+        els.cardFront.classList.remove('wiggle');
+        void els.cardFront.offsetWidth;
+        els.cardFront.classList.add('wiggle');
+        setTimeout(() => els.cardFront.classList.remove('wiggle'), 400);
+
+        if (dir > 0 && newIndex >= indices.length) {
+          const allMarked = indices.every(i => state.cards[i].status !== 'unseen');
+          if (allMarked) showCompletion();
+        }
+        return;
+      }
+      state.currentIndex = newIndex;
+      renderCard();
+    }
+
+    // ── Mark card ─────────────────────────────────────────────────────────
+    function markCard(status) {
+      const indices = getReviewDeckIndices();
+      const realIndex = indices[state.currentIndex];
+      const card = state.cards[realIndex];
+      const wasAlready = card.status === status;
+      card.status = wasAlready ? 'unseen' : status;
+
+      if (status === 'known' && !wasAlready) {
+        spawnConfetti(els.markKnownBtn);
+      }
+
+      saveState();
+      renderCard();
+
+      // Auto-advance
+      const total = indices.length;
+      if (state.currentIndex < total - 1) {
+        setTimeout(() => navigate(1), 300);
+      } else {
+        const allMarked = indices.every(i => state.cards[i].status !== 'unseen');
+        if (allMarked) setTimeout(showCompletion, 500);
+      }
+    }
+
+    // ── Confetti burst ────────────────────────────────────────────────────
+    function spawnConfetti(anchorEl) {
+      const rect = anchorEl.getBoundingClientRect();
+      const colors = ['#F9E07A', '#C8A96E', '#7BC67A', '#3D2B1F', '#E07B7B', '#F2D14E'];
+      for (let i = 0; i < 18; i++) {
+        const p = document.createElement('div');
+        p.className = 'confetti-particle';
+        p.style.cssText = [
+          `left:${rect.left + rect.width / 2 + (Math.random() - 0.5) * 80}px`,
+          `top:${rect.top + rect.height / 2 + (Math.random() - 0.5) * 30}px`,
+          `background:${colors[Math.floor(Math.random() * colors.length)]}`,
+          `transform:rotate(${Math.random() * 360}deg)`,
+          `animation-delay:${(Math.random() * 0.15).toFixed(3)}s`,
+          `animation-duration:${(0.9 + Math.random() * 0.5).toFixed(3)}s`,
+          `border-radius:${Math.random() > 0.5 ? '50%' : '2px'}`,
+        ].join(';');
+        document.body.appendChild(p);
+        setTimeout(() => p.remove(), 1600);
+      }
+    }
+
+    // ── Completion screen ─────────────────────────────────────────────────
+    function showCompletion() {
+      const indices = getReviewDeckIndices();
+      const known = indices.filter(i => state.cards[i].status === 'known').length;
+      const review = indices.filter(i => state.cards[i].status === 'review').length;
+      const total = indices.length;
+
+      els.scoreKnown.textContent = String(known);
+      els.scoreReview.textContent = String(review);
+      els.scoreTotal.textContent = String(total);
+
+      const pct = Math.round((known / total) * 100);
+      if (pct === 100) {
+        els.completionEmoji.textContent = '🏆';
+        els.completionSubtitle.textContent = 'Perfect score! You nailed it!';
+      } else if (pct >= 70) {
+        els.completionEmoji.textContent = '🎉';
+        els.completionSubtitle.textContent = `${pct}% mastered — great work!`;
+      } else {
+        els.completionEmoji.textContent = '📚';
+        els.completionSubtitle.textContent = `Keep studying — you've got this!`;
+      }
+
+      els.reviewAgainBtn.disabled = review === 0;
+      showPhase('complete');
+      saveState();
+    }
+
+    // ── Print ─────────────────────────────────────────────────────────────
+    function buildPrintGrid() {
+      els.printGrid.textContent = '';
+      state.cards.forEach(card => {
+        const front = document.createElement('div');
+        front.className = 'print-card';
+        const fl = document.createElement('div');
+        fl.className = 'print-card-label';
+        fl.textContent = 'Q:';
+        const ft = document.createElement('div');
+        ft.className = 'print-card-text';
+        ft.textContent = card.front;
+        front.appendChild(fl);
+        front.appendChild(ft);
+
+        const back = document.createElement('div');
+        back.className = 'print-card';
+        const bl = document.createElement('div');
+        bl.className = 'print-card-label';
+        bl.textContent = 'A:';
+        const bt = document.createElement('div');
+        bt.className = 'print-card-text';
+        bt.textContent = card.back;
+        back.appendChild(bl);
+        back.appendChild(bt);
+
+        els.printGrid.appendChild(front);
+        els.printGrid.appendChild(back);
+      });
+      els.printArea.style.display = 'block';
+    }
+
+    function doPrint() {
+      if (state.cards.length === 0) return;
+      buildPrintGrid();
+      setTimeout(() => window.print(), 100);
+    }
+
+    // ── Event Listeners ───────────────────────────────────────────────────
+
+    els.makeCardsBtn.addEventListener('click', () => {
+      const text = els.notesInput.value;
+      const cards = parseNotes(text);
+      if (cards.length === 0) return;
+      state.cards = cards;
+      state.currentIndex = 0;
+      state.isFlipped = false;
+      state.reviewSubset = null;
+      saveState();
+      showPhase('review');
+      renderCard();
+    });
+
+    els.printBtn.addEventListener('click', () => {
+      const text = els.notesInput.value;
+      const cards = parseNotes(text);
+      if (cards.length === 0) return;
+      state.cards = cards;
+      doPrint();
+    });
+
+    els.printReviewBtn.addEventListener('click', doPrint);
+
+    els.cardScene.addEventListener('click', flipCard);
+    els.cardScene.addEventListener('keydown', e => {
+      if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); flipCard(); }
+    });
+
+    els.prevBtn.addEventListener('click', () => navigate(-1));
+    els.nextBtn.addEventListener('click', () => navigate(1));
+
+    els.markKnownBtn.addEventListener('click', () => markCard('known'));
+    els.markReviewBtn.addEventListener('click', () => markCard('review'));
+
+    els.backToEditBtn.addEventListener('click', () => {
+      showPhase('input');
+      updateCardCountPreview();
+    });
+
+    els.reviewAgainBtn.addEventListener('click', () => {
+      const reviewIndices = state.cards
+        .map((c, i) => c.status === 'review' ? i : null)
+        .filter(i => i !== null);
+      if (reviewIndices.length === 0) return;
+      reviewIndices.forEach(i => { state.cards[i].status = 'unseen'; });
+      state.reviewSubset = reviewIndices;
+      state.currentIndex = 0;
+      state.isFlipped = false;
+      showPhase('review');
+      renderCard();
+    });
+
+    els.startOverBtn.addEventListener('click', () => {
+      state.cards.forEach(c => { c.status = 'unseen'; });
+      state.reviewSubset = null;
+      state.currentIndex = 0;
+      state.isFlipped = false;
+      showPhase('review');
+      renderCard();
+    });
+
+    document.addEventListener('keydown', e => {
+      if (state.mode !== 'review') return;
+      if (e.target === els.notesInput) return;
+      switch(e.key) {
+        case 'ArrowLeft': e.preventDefault(); navigate(-1); break;
+        case 'ArrowRight': e.preventDefault(); navigate(1); break;
+        case ' ': e.preventDefault(); flipCard(); break;
+        case 'Enter': e.preventDefault(); flipCard(); break;
+        case 'k': case 'K': markCard('known'); break;
+        case 'r': case 'R': markCard('review'); break;
+      }
+    });
+
+    // Touch swipe on card
+    (() => {
+      let touchStartX = 0, touchStartY = 0;
+      els.cardScene.addEventListener('touchstart', e => {
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+      }, { passive: true });
+      els.cardScene.addEventListener('touchend', e => {
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        const dy = e.changedTouches[0].clientY - touchStartY;
+        if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 40) {
+          // Swipe — suppress click and navigate
+          e.preventDefault();
+          if (dx < 0) navigate(1);
+          else navigate(-1);
+        } else if (Math.abs(dy) < 20 && Math.abs(dx) < 20) {
+          // Tap — suppress the synthetic click that follows, then flip
+          e.preventDefault();
+          flipCard();
+        }
+      });
+    })();
+
+    // ── Init ──────────────────────────────────────────────────────────────
+    loadState();
+    showPhase('input');
+    updateCardCountPreview();
+  })();
+  </script>
+</body>
+</html>
